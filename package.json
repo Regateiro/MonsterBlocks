@@ -1,6 +1,6 @@
 {
   "name": "monsterblock",
-  "version": "2.0.0",
+  "version": "3.7.10",
   "description": "An FVTT module that emulates the apperance of 5e monster statblocks.",
   "main": "monsterblock.js",
   "directories": {

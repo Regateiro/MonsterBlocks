@@ -94,11 +94,12 @@ export default class ResourcePreper {
 	prepAttribute() {
 		let t = this.item.system.consume.target;
 		let r = t.match(/(.+)\.(.+)\.(.+)/);
-		let max = `system.${r[1]}.${r[2]}.max`;
 		
+		// t is actor.system-relative (e.g. "resources.legres.value"); the
+		// "system." prefix is only for the actor update path (data-field-key).
 		this.res.target = "system." + t;
-		this.res.current = getProperty(this.sheet.actor.system, this.res.target);
-		this.res.limit = getProperty(this.sheet.actor.system, max);
+		this.res.current = getProperty(this.sheet.actor.system, t);
+		this.res.limit = r ? getProperty(this.sheet.actor.system, `${r[1]}.${r[2]}.max`) : undefined;
 		this.res.refresh = game.i18n.localize("MOBLOKS5E.ResourceRefresh"); // It just says "Day" becaause thats typically the deal, and I don't see any other option.
 	}
 	/**

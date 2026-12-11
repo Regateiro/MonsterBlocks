@@ -29,19 +29,6 @@ export class debug {
 	static get ALL()   { return this.level > 4; }
 }
 
-export function getGridSize(size) {
-	switch(size) {
-		case "cl": return 5;
-		case "grg": return 4;
-		case "huge": return 3;
-		case "lg": return 2;
-		case "tiny": return 0.5;
-		case "med":
-		case "sm": 
-		default: return 1;
-	}
-}
-
 /**
  * Whether a value represents a set override.
  *

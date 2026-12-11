@@ -11,7 +11,8 @@ function createRelease(cb) {
 		"actor-sheet.html",
 		"scripts/**",
 		"templates/**",
-		"lang/*"
+		"lang/*",
+		"input-expressions/handler.js"
 	], { base: ".", allowEmpty: true })
 		.pipe(zip("module.zip"))
 		.pipe(Gulp.dest("./"));

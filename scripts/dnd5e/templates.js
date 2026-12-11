@@ -31,7 +31,7 @@ export let selectField = ({
 		`<ul class="select-list ${listClass}">
 		${ options.map(option => `\
 			<li data-selection-value="${option.value}">${option.label}</li>
-		`).reduce((a, v) => a + v)}
+		`).reduce((a, v) => a + v, "")}
 		</ul>`
 	: ""}
 </div>\
@@ -90,6 +90,6 @@ ${ deletable ?
 	</a>`
 : ""}<span class="${itemLabelClass}">${item.name}</span>\
 </li>\
-`).reduce((a, v) => a + v)}	
+`).reduce((a, v) => a + v, "")}
 </ul>
 `

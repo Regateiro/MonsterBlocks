@@ -80,6 +80,7 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		this.prepSenses(data);
 		this.prepSpellStats();
 		this.prepDamageTraits(data);
+		this.prepLanguages(data);
 
 		//data.flags = duplicate(this.flags);	// Get the flags for this module, and make them available in the data
 		data.flags = {};
@@ -146,7 +147,7 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		const form = this.form;
 		const formData = new FormDataExtended(this.form, { editors: this.editors });
 
-		const fields = form.querySelectorAll("[data-field-key]:not(.overridable-stat)");
+		const fields = form.querySelectorAll("[data-field-key]:not(.overridable-stat):not([data-entity])"); // Item-bound fields update the item, not the actor
 		for (let field of fields) {
 			let key = field.dataset.fieldKey;
 			let type = field.dataset.dtype || "String";
@@ -369,12 +370,12 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	}
 	prepDamageTypeMenu(id, label, attrMenu) {
 		let menu = this.addMenu(id, game.i18n.localize(label), attrMenu);
-		// The non-magical nuance of physical damage is handled by the bypasses,
-		// so this entry is simply labelled "physical".
-		const damageTypes = { ...CONFIG.DND5E.damageResistanceTypes };
-		if (Object.prototype.hasOwnProperty.call(damageTypes, "physical")) {
-			damageTypes.physical = game.i18n.localize("MOBLOKS5E.physical");
-		}
+		// Newer versions of dnd5e replaced the deprecated `damageResistanceTypes`
+		// with `damageTypes` and moved the non-magical nuance of physical damage
+		// into the trait bypasses. The pseudo-type is added back here so this entry
+		// can be labelled simply "physical" and combined with its bypasses on display.
+		const damageTypes = { ...CONFIG.DND5E.damageTypes };
+		damageTypes.physical = game.i18n.localize("MOBLOKS5E.physical");
 		this.getTraitChecklist(id, menu, `system.traits.${id}`, "damage-type", damageTypes);
 		// Physical bypasses only make sense for resistances and immunities.
 		if (id === "dr" || id === "di") {
@@ -419,8 +420,9 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	}
 	/**
 	 * Prepares the display data for damage vulnerabilities, resistances and immunities.
-	 * Non-physical damage types are listed as-is, while the physical pseudo-type is
-	 * combined with its bypasses into a single localized phrase (e.g. "non-magical physical").
+	 * Non-physical damage types are resolved to their localized labels, while the
+	 * physical pseudo-type is combined with its bypasses into a single localized
+	 * phrase (e.g. "non-magical physical"). Custom entries are kept as entered.
 	 *
 	 * @param {Object} data - The data object returned by this.getData()
 	 * @memberof MonsterBlock5e
@@ -429,12 +431,14 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		data.damageTraits = {};
 		["dv", "dr", "di", "ci"].forEach(id => {
 			const trait = data.actor.system.traits[id];
-			const values = Array.from(trait?.value ?? []);
+			const rawValues = Array.from(trait?.value ?? []);
 			const bypasses = Array.from(trait?.bypasses ?? []);
+			const custom = this.splitCustomTraits(trait?.custom);
 
-			const physicalIndex = values.indexOf("physical");
-			const hasPhysical = physicalIndex > -1;
-			if (hasPhysical) values.splice(physicalIndex, 1);
+			const hasPhysical = rawValues.includes("physical");
+			const values = rawValues
+				.filter(v => v !== "physical")
+				.map(v => this.getTraitLabel(v, id));
 
 			let physical = null;
 			if (hasPhysical) {
@@ -447,8 +451,45 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 				physical = tokens.join(" ");
 			}
 
-			data.damageTraits[id] = { values, physical };
+			data.damageTraits[id] = { values, physical, custom };
 		});
+	}
+	/**
+	 * Prepares the display data for the actor's languages, resolving the stored
+	 * keys into their localized labels.
+	 *
+	 * @param {Object} data - The data object returned by this.getData()
+	 * @memberof MonsterBlock5e
+	 */
+	prepLanguages(data) {
+		const trait = data.actor.system.traits.languages;
+		data.languages = {
+			values: Array.from(trait?.value ?? []).map(v => this.getTraitLabel(v, "languages")),
+			custom: this.splitCustomTraits(trait?.custom)
+		};
+	}
+	/**
+	 * Resolves the localized label for a trait key, falling back to the raw key
+	 * for anything the system doesn't know about.
+	 *
+	 * @param {String} key - The trait key stored on the actor.
+	 * @param {String} trait - The trait id (e.g. "languages" or "dr").
+	 * @return {String}
+	 * @memberof MonsterBlock5e
+	 */
+	getTraitLabel(key, trait) {
+		return dnd5e.documents?.Trait?.keyLabel?.(key, { trait }) ?? key;
+	}
+	/**
+	 * Splits a semi-colon separated list of custom trait entries into an array,
+	 * discarding empty entries so a blank field doesn't render an empty item.
+	 *
+	 * @param {String} [custom] - The custom trait string stored on the actor.
+	 * @return {String[]}
+	 * @memberof MonsterBlock5e
+	 */
+	splitCustomTraits(custom) {
+		return (custom ?? "").split(";").map(c => c.trim()).filter(c => c);
 	}
 	/**
 	 * Populates a damage menu with the physical bypass options and a
@@ -542,33 +583,27 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	 * @memberof MonsterBlock5e
 	 */
 	getTraitChecklist(id, menu, target, itemType, traitList) {
-		Object.entries(traitList).forEach(([d, name]) => {
-			if (typeof(name) === "string") {
-				let flag = this.actor.system.traits[id].value.has(d);
-				menu.add(new MenuItem(itemType, {
-					d, name, flag,
-					target: target,
-					icon: flag ? '<i class="fas fa-check"></i>' : '<i class="far fa-circle"></i>'
-				}, (m) => {
-					m.flag = this.actor.system.traits[id].value.has(d);
-					m.icon = m.flag ? '<i class="fas fa-check"></i>' : '<i class="far fa-circle"></i>';
-				}));
-			} else {
-				Object.entries(name.children).forEach(([d, name]) => {
-					if (typeof(name) === "string") {
-						let flag = this.actor.system.traits[id].value.has(d);
-						menu.add(new MenuItem(itemType, {
-							d, name, flag,
-							target: target,
-							icon: flag ? '<i class="fas fa-check"></i>' : '<i class="far fa-circle"></i>'
-						}, (m) => {
-							m.flag = this.actor.system.traits[id].value.has(d);
-							m.icon = m.flag ? '<i class="fas fa-check"></i>' : '<i class="far fa-circle"></i>';
-						}));
-					}
-				});
-			}
-		});
+		const addOptions = (options) => {
+			Object.entries(options).forEach(([d, name]) => {
+				if (typeof(name) === "string") {
+					let flag = this.actor.system.traits[id].value.has(d);
+					menu.add(new MenuItem(itemType, {
+						d, name, flag,
+						target: target,
+						icon: flag ? '<i class="fas fa-check"></i>' : '<i class="far fa-circle"></i>'
+					}, (m) => {
+						m.flag = this.actor.system.traits[id].value.has(d);
+						m.icon = m.flag ? '<i class="fas fa-check"></i>' : '<i class="far fa-circle"></i>';
+					}));
+				} else if (name?.children) {
+					// Trait configuration entries can be nested groups (e.g. the
+					// standard/exotic language groups and the primordial languages).
+					addOptions(name.children);
+				}
+			});
+		};
+
+		addOptions(traitList);
 		menu.add(new MenuItem("custom-val", {
 			d: "custom",
 			name: game.i18n.localize("DND5E.TraitSelectorSpecial"),
@@ -620,7 +655,6 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		await this.setCurrentTheme(game.settings.get("monsterblock", "default-theme"));
 		this.actor.update({"flags.monsterblock": this.defaultFlags});
 	}
-	static prop = "A String";
 	static themes = {
 		"default": { name: "MOBLOKS5E.DefaultThemeName", class: "default-theme" },
 		"foundry": { name: "MOBLOKS5E.FoundryThemeName", class: "foundry-theme" },
@@ -634,7 +668,7 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	get themes() {
 		if (this._themes) return this._themes;
 
-		this._themes = MonsterBlock5e.themes;
+		this._themes = { ...MonsterBlock5e.themes };
 		this._themes.custom = { name: "MOBLOKS5E.CustomThemeName", class: this.flagManager.flags["custom-theme-class"] };
 		return this._themes;
 	}
@@ -674,8 +708,8 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		const value = parseFloat(event.currentTarget.nextElementSibling.value);
 
 		if (isNaN(value)) {
-			ui.notifications.error(game.i18n.localize("MOBLOK5E.font-size.NaN-error"));
-			throw new Error(game.i18n.localize("MOBLOK5E.font-size.NaN-error"));
+			ui.notifications.error(game.i18n.localize("MOBLOKS5E.font-size.NaN-error"));
+			throw new Error(game.i18n.localize("MOBLOKS5E.font-size.NaN-error"));
 		}
 
 		await Flags.setFlag(this.flagManager, "font-size", value)
@@ -683,9 +717,6 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 
 	_prepareItems(data) {
 		return new ItemPrep(this, data);
-	}
-	listsPassPercept(senses) {
-		return senses?.toLowerCase().indexOf(game.i18n.localize("MOBLOKS5E.PerceptionLocator")) > -1;
 	}
 	getPassivePerception() {
 		return game.i18n.format("MOBLOKS5E.PassivePerception", {
@@ -851,7 +882,11 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 			}
 		}
 
-		if (Object.keys(updates).length) this.actor.update(updates);
+		if (Object.keys(updates).length) {
+			// Fire-and-forget: the update is idempotent (only applied while the
+			// stored value differs), so the triggered re-render converges.
+			this.actor.update(updates).catch(err => console.error("Monster Blocks: failed to pin spell stats", err));
+		}
 	}
 
 	/**
@@ -933,7 +968,7 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	}
 
 	static async getQuickInserts() {
-		if (game.data.modules.find(m => m.id == "quick-insert")?.active) {
+		if (game.modules.get("quick-insert")?.active) {
 			let { CharacterSheetContext, dnd5eFilters } = await import("../../../quick-insert/quick-insert.js");
 			Object.assign(this, { CharacterSheetContext, dnd5eFilters });
 		}
@@ -1387,6 +1422,7 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 					console.error(e);
 					ui.notifications.error(e);
 					input.innerText = getProperty(entity, key);
+					return; // Abort: never persist an invalid formula
 				}
 				break;
 			}
@@ -1588,10 +1624,6 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	}
 
 
-	static getItemAbility(item, actor, master) {
-		return master.object.items.get(item._id).abilityMod;
-	}
-
 	static formatNumberCommas(number) {
 		if (number == null) return "";
 		return number.toString().replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ",");	// https://stackoverflow.com/questions/2901102/how-to-print-a-number-with-commas-as-thousands-separators-in-javascript
@@ -1613,11 +1645,11 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		}
 	}
 	static handlebarsHelpers = {
-		"moblok-hascontents": (obj) => { // Check if an array is empty.
-			return obj.size > 0;
+		"moblok-hascontents": (obj) => { // Check if a collection is empty.
+			return (obj?.size ?? obj?.length ?? 0) > 0;
 		},
-		"moblok-split-clang": (obj) => { // Check if an array is empty.
-			return obj.split(";")
+		"moblok-split-clang": (obj) => { // Split a semi-colon separated custom trait list.
+			return (obj ?? "").split(";").map(s => s.trim()).filter(s => s);
 		},
 		"moblok-enrichhtml": (str, owner, flags) => { // Formats any text to include proper inline rolls and links.
 			return TextEditor.enrichHTML(str || "", { secrets: (owner && !flags["hidden-secrets"]), async: false });

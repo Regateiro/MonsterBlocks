@@ -1,16 +1,19 @@
-{{#if (or damage.length physical)}}
+{{#if (or damage.length custom.length physical)}}
 	<li class="attribute">
 		<span class="attribute-wrapper">
 			<h4 class="attribute-name">{{localize label}}</h4>
-			{{#if damage.length}}
+			{{#if (or damage.length custom.length)}}
 				<ul class="traits-list inline-list no-caps">
 				{{~#each damage as |v|~}}
+					<li class="trait-value">{{v}}</li>
+				{{~/each~}}
+				{{~#each custom as |v|~}}
 					<li class="trait-value">{{v}}</li>
 				{{~/each~}}
 				</ul>
 			{{/if}}
 			{{~#if physical~}}
-				<span class="no-caps">{{#if damage.length}}{{localize "MOBLOKS5E.SemiColon"}} {{/if}}{{physical}}</span>
+				<span class="no-caps">{{#if (or damage.length custom.length)}}{{localize "MOBLOKS5E.SemiColon"}} {{/if}}{{physical}}</span>
 			{{~/if~}}
 		</span>
 	</li>

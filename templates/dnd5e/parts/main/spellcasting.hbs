@@ -6,8 +6,8 @@
 			</a>
 		{{/if}}
 		<span class="item-name" data-item-id="{{casting._id}}">{{casting.name}}</span>.
-		{{~#if item.hasresource~}}
-			{{> "modules/monsterblock/templates/dnd5e/parts/resource.hbs" resource=item.resource}}
+		{{~#if casting.hasresource~}}
+			{{> "modules/monsterblock/templates/dnd5e/parts/resource.hbs" resource=casting.resource}}
 		{{~/if~}}
 		<span class="description">
 			{{{casting.description.level}}}

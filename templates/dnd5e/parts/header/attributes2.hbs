@@ -26,21 +26,25 @@
 {{! Damage & Condition Resistances & Immunities}}
 	{{> "modules/monsterblock/templates/dnd5e/parts/header/attributes/damage.hbs"
 		damage=damageTraits.dv.values
+		custom=damageTraits.dv.custom
 		physical=damageTraits.dv.physical
 		label="DND5E.DamVuln" 
 	}}
 	{{> "modules/monsterblock/templates/dnd5e/parts/header/attributes/damage.hbs"
 		damage=damageTraits.dr.values
+		custom=damageTraits.dr.custom
 		physical=damageTraits.dr.physical
 		label="DND5E.DamRes" 
 	}}
 	{{> "modules/monsterblock/templates/dnd5e/parts/header/attributes/damage.hbs"
 		damage=damageTraits.di.values
+		custom=damageTraits.di.custom
 		physical=damageTraits.di.physical
 		label="DND5E.DamImm" 
 	}}
 	{{> "modules/monsterblock/templates/dnd5e/parts/header/attributes/damage.hbs"
 		damage=damageTraits.ci.values
+		custom=damageTraits.ci.custom
 		label="DND5E.ConImm" 
 	}}
 
@@ -56,15 +60,13 @@
 		<span class="attribute-wrapper">
 			<h4 class="attribute-name">{{localize "DND5E.Languages"}}</h4>
 			<ul class="traits-list inline-list">
-			{{#if (moblok-hascontents system.traits.languages.value)}}
-				{{#each system.traits.languages.value as |v k|}}
+			{{#if (or (moblok-hascontents languages.values) (moblok-hascontents languages.custom))}}
+				{{#each languages.values as |v|}}
 					<li class="trait-value">{{v}}</li>
 				{{/each}}
-				{{#if system.traits.languages.custom }}
-					{{#each (moblok-split-clang system.traits.languages.custom) as |v| }}
-						<li class="trait-value">{{v}}</li>
-					{{/each}}
-				{{/if}}
+				{{#each languages.custom as |v|}}
+					<li class="trait-value">{{v}}</li>
+				{{/each}}
 			{{else}}
 				<li class="trait-value">&mdash;</li>
 			{{/if}}

@@ -60,7 +60,7 @@ export default class Flags {
 		const setName = this.flagDefaults[flag]?.setting || flag;                    // The name of the setting containing this flag's default
 		const hidden  = this.flagDefaults[flag]?.hidden && setName == flag;          // Hidden means there is no setting registered unless there is an alternate setting name
 		const setting = hidden ? undefined : getSetting(this.scope, setName);        // The value of the setting, undedfined if hidden
-		const def     = this.flagDefaults[flag]?.default;                            // The default or configured default value of this flag
+		const def     = duplicate(this.flagDefaults[flag]?.default);                            // The default or configured default value of this flag
 		const initial = setting ?? def;                                              // The starting value of this flag if not defined on the actor
 
 		if (flags.actor.compendium) return initial;                                  // If the actor is in a compendium, just use initial
@@ -69,8 +69,9 @@ export default class Flags {
 	}
 
 	static setFlag(flags, flag, value) {
-		if (!(flag in flags.constructor.flagDefaults)) return;
-		if (flags.actor.compendium) return;
+		// The Proxy set trap must return a truthy value or throw.
+		if (!(flag in flags.constructor.flagDefaults)) return true;
+		if (flags.actor.compendium) return true;
 		
 		return flags.actor.setFlag(this.scope, flag, value);
 	}

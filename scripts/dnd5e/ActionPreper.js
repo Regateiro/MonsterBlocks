@@ -45,6 +45,6 @@ export default class ActionPreper extends ItemPreper {
 	 * @memberof ActionPreper
 	 */
 	isSpecialAction(is) {
-		Object.values(is).some(v => v == true);
+		return Object.values(is).some(v => v == true);
 	}
 }
