@@ -32,7 +32,7 @@
         "AtWill": "at will",
         "Average": "Average",
         "BonusActions": "Bonus Actions",
-        "BypassSpecial": "Special (Split with Semi-Colon)",
+        "BypassSpecial": "Special bypass (semicolon separated)",
         "Cantrips": "Cantrips",
         "CasterAtWill": " can cast {spells} at will and",
         "CasterNameLevel": "The {name} is a {level}-level spellcaster.",

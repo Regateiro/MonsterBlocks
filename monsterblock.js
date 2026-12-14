@@ -3,6 +3,7 @@ import { debug } from "./scripts/utilities.js";
 import { inputExprInitHandler } from "./scripts/handler.js";
 import PopupHandler from "./scripts/PopupHandler.js"
 import Flags5e from "./scripts/dnd5e/Flags5e.js";
+import { migrateLegacyTraits } from "./scripts/dnd5e/migrations.js";
 
 Hooks.once("init", () => {
 	Handlebars.registerHelper(MonsterBlock5e.handlebarsHelpers); // Register all the helpers needed for Handlebars
@@ -61,6 +62,9 @@ Hooks.once("ready", () => {
 		choices: themeChoices,
 		default: "default"
 	});
+
+	// Fire-and-forget: legacy data must not delay the ready hook.
+	migrateLegacyTraits().catch(err => console.error("Monster Blocks: legacy trait migration failed", err));
 });
 
 // This is how the box sizing is corrected to fit the statblock

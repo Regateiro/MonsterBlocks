@@ -3,6 +3,16 @@ import { debug, ContentEditableAdapter, getTranslationArray, castType, isSet } f
 import { inputExpression } from "../handler.js";
 import ItemPrep from "./ItemPrep.js";
 import Flags from "./Flags5e.js";
+import {
+	PHYSICAL_TYPES,
+	expandPhysical,
+	expandSelectedDamageTypes,
+	mergeSpecialBypasses,
+	planInitiativeBonus,
+	sanitiseBypasses,
+	splitCustom,
+	summariseTrait
+} from "./trait-utils.mjs";
 
 /* global QuickInsert:readonly */
 /* global dnd5e:readonly */
@@ -370,10 +380,10 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	}
 	prepDamageTypeMenu(id, label, attrMenu) {
 		let menu = this.addMenu(id, game.i18n.localize(label), attrMenu);
-		// Newer versions of dnd5e replaced the deprecated `damageResistanceTypes`
-		// with `damageTypes` and moved the non-magical nuance of physical damage
-		// into the trait bypasses. The pseudo-type is added back here so this entry
-		// can be labelled simply "physical" and combined with its bypasses on display.
+		// In dnd5e 2.4.x physical resistance is the three canonical damage types
+		// plus the trait bypasses. This menu entry is UI sugar only: selecting it
+		// is expanded to bludgeoning/piercing/slashing on submit and all three are
+		// collapsed back into a combined phrase on display.
 		const damageTypes = { ...CONFIG.DND5E.damageTypes };
 		damageTypes.physical = game.i18n.localize("MOBLOKS5E.physical");
 		this.getTraitChecklist(id, menu, `system.traits.${id}`, "damage-type", damageTypes);
@@ -421,37 +431,30 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	/**
 	 * Prepares the display data for damage vulnerabilities, resistances and immunities.
 	 * Non-physical damage types are resolved to their localized labels, while the
-	 * physical pseudo-type is combined with its bypasses into a single localized
+	 * physical damage types are combined with their bypasses into a single localized
 	 * phrase (e.g. "non-magical physical"). Custom entries are kept as entered.
 	 *
 	 * @param {Object} data - The data object returned by this.getData()
 	 * @memberof MonsterBlock5e
 	 */
 	prepDamageTraits(data) {
+		const specialBypasses = this.actor.getFlag("monsterblock", "bypasses") ?? {};
 		data.damageTraits = {};
 		["dv", "dr", "di", "ci"].forEach(id => {
 			const trait = data.actor.system.traits[id];
-			const rawValues = Array.from(trait?.value ?? []);
-			const bypasses = Array.from(trait?.bypasses ?? []);
-			const custom = this.splitCustomTraits(trait?.custom);
+			// Known bypass keys first, then the module-owned free-text bypasses.
+			const bypasses = mergeSpecialBypasses(trait?.bypasses, specialBypasses[id]);
 
-			const hasPhysical = rawValues.includes("physical");
-			const values = rawValues
-				.filter(v => v !== "physical")
-				.map(v => this.getTraitLabel(v, id));
-
-			let physical = null;
-			if (hasPhysical) {
-				// The non-magical nuance is only added when bypasses are chosen,
-				// otherwise physical damage is simply labelled "physical".
-				const tokens = bypasses.map(b => game.i18n.format("MOBLOKS5E.NonBypass", {
-					bypass: this.getWeaponPropertyLabel(b)
-				}));
-				tokens.push(game.i18n.localize("MOBLOKS5E.physical"));
-				physical = tokens.join(" ");
-			}
-
-			data.damageTraits[id] = { values, physical, custom };
+			data.damageTraits[id] = summariseTrait({
+				value: trait?.value,
+				bypasses,
+				custom: trait?.custom
+			}, {
+				localizeValue: value => this.getTraitLabel(value, id),
+				localizeBypass: bypass => this.getWeaponPropertyLabel(bypass),
+				physicalLabel: game.i18n.localize("MOBLOKS5E.physical"),
+				nonBypass: bypass => game.i18n.format("MOBLOKS5E.NonBypass", { bypass })
+			});
 		});
 	}
 	/**
@@ -465,7 +468,7 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		const trait = data.actor.system.traits.languages;
 		data.languages = {
 			values: Array.from(trait?.value ?? []).map(v => this.getTraitLabel(v, "languages")),
-			custom: this.splitCustomTraits(trait?.custom)
+			custom: splitCustom(trait?.custom)
 		};
 	}
 	/**
@@ -481,19 +484,12 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		return dnd5e.documents?.Trait?.keyLabel?.(key, { trait }) ?? key;
 	}
 	/**
-	 * Splits a semi-colon separated list of custom trait entries into an array,
-	 * discarding empty entries so a blank field doesn't render an empty item.
+	 * Populates a damage menu with the physical bypass options.
 	 *
-	 * @param {String} [custom] - The custom trait string stored on the actor.
-	 * @return {String[]}
-	 * @memberof MonsterBlock5e
-	 */
-	splitCustomTraits(custom) {
-		return (custom ?? "").split(";").map(c => c.trim()).filter(c => c);
-	}
-	/**
-	 * Populates a damage menu with the physical bypass options and a
-	 * special (semi-colon separated) bypass text input.
+	 * Free-text bypasses are stored in the module-owned
+	 * `flags.monsterblock.bypasses.<trait>` flag so they render inside the
+	 * physical phrase without polluting dnd5e's trait schema. The standard
+	 * "Special" field remains available for arbitrary trait text.
 	 *
 	 * @param {String} id - The trait id ("dr" or "di")
 	 * @param {MenuTree} menu - The parent menu
@@ -514,28 +510,17 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 				m.icon = m.flag ? '<i class="fas fa-check"></i>' : '<i class="far fa-circle"></i>';
 			}));
 		});
-		menu.add(new MenuItem("bypass-special", {
-			d: "special",
+
+		const flagTarget = `flags.monsterblock.bypasses.${id}`;
+		const getValue = () => this.actor.getFlag("monsterblock", "bypasses")?.[id] ?? "";
+		menu.add(new MenuItem("custom-val", {
 			name: game.i18n.localize("MOBLOKS5E.BypassSpecial"),
-			target: target,
+			target: flagTarget,
 			icon: "",
-			value: this.getBypassSpecialText(id)
+			value: getValue()
 		}, (m) => {
-			m.value = this.getBypassSpecialText(id);
+			m.value = getValue();
 		}));
-	}
-	/**
-	 * Collects the non-standard (special) physical bypasses for a trait.
-	 *
-	 * @param {String} id - The trait id ("dr" or "di")
-	 * @return {String} The special bypasses joined by "; "
-	 * @memberof MonsterBlock5e
-	 */
-	getBypassSpecialText(id) {
-		const props = this.constructor.physicalWeaponProperties;
-		return Array.from(this.actor.system.traits[id].bypasses ?? [])
-			.filter(b => !Object.prototype.hasOwnProperty.call(props, b))
-			.join("; ");
 	}
 	/**
 	 * Updates a checkbox-style menu item in the DOM, syncing both its state
@@ -551,9 +536,9 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		if (icon) icon.innerHTML = state ? '<i class="fas fa-check"></i>' : '<i class="far fa-circle"></i>';
 	}
 	/**
-	 * Keeps the physical pseudo-type and its bypasses linked in the DOM.
-	 * Selecting a bypass also selects the physical damage type, while
-	 * deselecting physical clears all of its bypasses (including specials).
+	 * Keeps the physical damage option and its bypasses linked in the DOM.
+	 * Selecting a bypass also selects the three canonical physical damage
+	 * types, while deselecting physical clears both them and its bypasses.
 	 *
 	 * @param {JQuery} html - The rendered sheet.
 	 * @param {HTMLElement} el - The toggle that was just clicked.
@@ -565,11 +550,22 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 			if (el.dataset.option !== "physical" || state) return;
 			const trait = el.dataset.damageType;
 			html.find(`[data-damage-bypass="${trait}.bypasses"]`).each((i, node) => this._setMenuToggleState(node, false));
-			html.find(`[data-bypass-special="${trait}"]`).val("");
+			for (const type of PHYSICAL_TYPES) {
+				html.find(`[data-damage-type="${trait}"][data-option="${type}"]`)
+					.each((i, node) => this._setMenuToggleState(node, false));
+			}
 		}
 		else if (el.dataset.damageBypass && state) {
 			const trait = el.dataset.damageBypass.replace(/\.bypasses$/, "");
-			html.find(`[data-damage-type="${trait}"][data-option="physical"]`).each((i, node) => this._setMenuToggleState(node, true));
+			// A bypass only makes sense with physical damage, so reflect the whole
+			// physical selection in the DOM (the three canonical types plus the
+			// synthetic "physical" shortcut entry).
+			html.find(`[data-damage-type="${trait}"][data-option="physical"]`)
+				.each((i, node) => this._setMenuToggleState(node, true));
+			for (const type of PHYSICAL_TYPES) {
+				html.find(`[data-damage-type="${trait}"][data-option="${type}"]`)
+					.each((i, node) => this._setMenuToggleState(node, true));
+			}
 		}
 	}
 	/**
@@ -583,16 +579,23 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	 * @memberof MonsterBlock5e
 	 */
 	getTraitChecklist(id, menu, target, itemType, traitList) {
+		const isSelected = (key) => {
+			const values = this.actor.system.traits[id].value;
+			return itemType === "damage-type" && key === "physical"
+				? expandPhysical(values).physical
+				: values.has(key);
+		};
+
 		const addOptions = (options) => {
 			Object.entries(options).forEach(([d, name]) => {
 				if (typeof(name) === "string") {
-					let flag = this.actor.system.traits[id].value.has(d);
+					let flag = isSelected(d);
 					menu.add(new MenuItem(itemType, {
 						d, name, flag,
 						target: target,
 						icon: flag ? '<i class="fas fa-check"></i>' : '<i class="far fa-circle"></i>'
 					}, (m) => {
-						m.flag = this.actor.system.traits[id].value.has(d);
+						m.flag = isSelected(d);
 						m.icon = m.flag ? '<i class="fas fa-check"></i>' : '<i class="far fa-circle"></i>';
 					}));
 				} else if (name?.children) {
@@ -1179,13 +1182,9 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 
 			this._onSubmit(event, { updateData });
 		});
-		html.find(".custom-trait input").not("[data-bypass-special]").blur(this.onCustomTraitChange.bind(this));
-		html.find(".custom-trait input").not("[data-bypass-special]").keydown((event) => {
+		html.find(".custom-trait input").blur(this.onCustomTraitChange.bind(this));
+		html.find(".custom-trait input").keydown((event) => {
 			if (event.key == "Enter") this.onCustomTraitChange(event);
-		});
-		html.find("[data-bypass-special]").blur(this.onBypassSpecialChange.bind(this));
-		html.find("[data-bypass-special]").keydown((event) => {
-			if (event.key == "Enter") this.onBypassSpecialChange(event);
 		});
 
 
@@ -1325,46 +1324,46 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 
 		this._onSubmit(event, { updateData: { [target]: value } })
 	}
-	onBypassSpecialChange(event) {
-		const input = event.currentTarget;
-		// A special bypass only applies to physical damage, so entering one
-		// should also select the physical type.
-		if (input.value.trim()) {
-			const trait = input.dataset.bypassSpecial;
-			$(this.form).find(`[data-damage-type="${trait}"][data-option="physical"]`)
-				.each((i, node) => this._setMenuToggleState(node, true));
-		}
-		this._onSubmit(event, { updateData: this.getTogglesData($(this.form)) })
-	}
 	getTogglesData(html) {
 		let data = {};
+
+		const selectedOptions = (elements) => [...elements]
+			.filter(element => element.dataset.flag == "true")
+			.map(element => element.dataset.option);
+
+		["dv", "dr", "di"].forEach(dg => {
+			const damageTypes = html.find(`[data-damage-type="system.traits.${dg}"]`);
+			// The "physical" option is UI sugar: persist the canonical types so
+			// nothing downstream ever sees the synthetic value.
+			data[`system.traits.${dg}.value`] = expandSelectedDamageTypes(selectedOptions(damageTypes));
+
+			// Physical bypasses only apply to resistances and immunities.
+			if (dg === "dr" || dg === "di") {
+				const knownKeys = Object.keys(this.constructor.physicalWeaponProperties);
+				const bypasses = selectedOptions(html.find(`[data-damage-bypass="system.traits.${dg}.bypasses"]`));
+				// Only known weapon-property keys are valid; free text lives in
+				// the module-owned flags.monsterblock.bypasses.<trait> flag.
+				data[`system.traits.${dg}.bypasses`] = sanitiseBypasses(bypasses, knownKeys);
+
+				// Preserve legacy free-text bypasses when they are still in the
+				// trait data by moving them into the module flag during the save.
+				const stored = Array.from(this.actor.system.traits[dg]?.bypasses ?? []);
+				const legacySpecials = stored.filter(bypass => !knownKeys.includes(bypass));
+				if (legacySpecials.length) {
+					const input = html.find(`[name="flags.monsterblock.bypasses.${dg}"]`);
+					const current = input.length
+						? input.val()
+						: this.actor.getFlag("monsterblock", "bypasses")?.[dg];
+					data[`flags.monsterblock.bypasses.${dg}`] =
+						mergeSpecialBypasses(current, legacySpecials).join("; ");
+				}
+			}
+		});
 
 		const traitReducer = (acc, n) => {
 			if (n.dataset.flag == "true") acc.push(n.dataset.option);
 			return acc;
 		}
-
-		["dv", "dr", "di"].forEach(dg => {
-			let damageTypes = html.find(`[data-damage-type="system.traits.${dg}"]`);
-			let key = `system.traits.${dg}.value`;
-			let value = [];
-			for (let dt of damageTypes) {
-				let state = (dt.dataset.flag == "true");
-				if (state) value.push(dt.dataset.option);
-			}
-			data[key] = value;
-
-			// Physical bypasses only apply to resistances and immunities.
-			if (dg === "dr" || dg === "di") {
-				let bypasses = [...html.find(`[data-damage-bypass="system.traits.${dg}.bypasses"]`)]
-					.reduce(traitReducer, []);
-				const special = html.find(`[data-bypass-special="system.traits.${dg}"]`);
-				if (special.length) {
-					bypasses.push(...special.val().split(";").map(s => s.trim()).filter(s => s));
-				}
-				data[`system.traits.${dg}.bypasses`] = bypasses;
-			}
-		});
 
 		data["system.traits.languages.value"] =
 		[...html.find(`[data-language-opt]`)].reduce(traitReducer, []);
