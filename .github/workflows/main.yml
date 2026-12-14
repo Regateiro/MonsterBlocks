@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 jobs:
   build:
@@ -11,46 +12,76 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          submodules: 'recursive'
+          submodules: recursive
 
-      # get part of the tag after the `v`
-      - name: Extract tag version number
-        id: get_version
-        uses: battila7/get-version-action@v2
+      # Derive the version from the tag (without the leading `v`) and make sure
+      # the committed manifest agrees before anything is rewritten or published.
+      - name: Derive and verify version
+        id: version
+        run: |
+          if [[ "${{ github.ref_type }}" != "tag" ]]; then
+            echo "::error::A release must run from a tag, got ref type '${{ github.ref_type }}'."
+            exit 1
+          fi
+          TAG="${{ github.ref_name }}"
+          if [[ ! "$TAG" =~ ^v[0-9] ]]; then
+            echo "::error::A release must run from a v* tag, got '$TAG'." >&2
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          MANIFEST_VERSION="$(jq -r '.version' module.json)"
+          if [[ "$MANIFEST_VERSION" != "$VERSION" ]]; then
+            echo "module.json version ($MANIFEST_VERSION) does not match the tag version ($VERSION)." >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Echo tag output
-        run: echo ${{ steps.get_version.outputs.version-without-v }}
-
-      # Substitute the Manifest and Download URLs in the module.json
-      - name: Substitute Manifest and Download Links For Versioned Ones
-        id: sub_manifest_link_version
-        uses: microsoft/variable-substitution@v1
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          files: 'module.json'
-        env:
-          version: ${{steps.get_version.outputs.version-without-v}}
-          manifest: >-
-            https://github.com/${{github.repository}}/releases/latest/download/module.json
-          download: >-
-            https://github.com/${{github.repository}}/releases/download/${{steps.get_version.outputs.version}}/monsterblock.zip
+          node-version: '20.x'
 
-      # Create the module zip for the release
-      - run: |
-          zip -r ./monsterblock.zip module.json monsterblock.js \
-            monsterblock.css templates/ scripts/ \
-            lang/ input-expressions/handler.js
+      # No dependency install: the unit tests only use Node's built-in runner
+      # and the devDependency `foundry-pc-types` points at GitLab, which may be
+      # unreachable from CI.
+      - name: Run tests
+        run: npm test
 
-      # Create a release for this specific version
-      - name: Update Release with Files
-        id: create_version_release
+      # Rewrite a copy of the manifest for the release. The committed version
+      # has already been verified above.
+      - name: Prepare release manifest
+        run: |
+          mkdir -p release
+          cp module.json release/module.json
+          jq \
+            --arg download "https://github.com/${{ github.repository }}/releases/download/${{ steps.version.outputs.tag }}/module.zip" \
+            --arg manifest "https://github.com/${{ github.repository }}/releases/latest/download/module.json" \
+            '.download = $download | .manifest = $manifest' \
+            release/module.json > release/module.json.tmp
+          mv release/module.json.tmp release/module.json
+          # Ship the same manifest inside the zip and publish it as the release
+          # manifest. The committed copy was verified before substitution.
+          cp release/module.json module.json
+
+      - name: Create module zip
+        run: |
+          zip -r ./module.zip module.json monsterblock.js monsterblock.css \
+            templates/ scripts/ lang/ input-expressions/handler.js
+
+      - name: Create release
         uses: ncipollo/release-action@v1
         with:
-          # Set to false to prevent updating existing releases
           allowUpdates: true
-          name: ${{ github.event.repository.name }} ${{ github.ref_name }}
-          draft: true
+          name: ${{ github.event.repository.name }} ${{ steps.version.outputs.tag }}
+          draft: false
+          prerelease: false
           token: ${{ secrets.GITHUB_TOKEN }}
-          artifacts: './module.json, ./monsterblock.zip'
-          tag: ${{ github.ref_name }}
+          artifacts: './module.zip, ./module.json'
+          tag: ${{ steps.version.outputs.tag }}
+          body: >-
+            **Installation:** To manually install this release, use the manifest
+            URL https://github.com/${{ github.repository }}/releases/latest/download/module.json
