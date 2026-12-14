@@ -80,13 +80,14 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		data.notOwner = !data.owner;
 		data.limited = this.actor.limited;
 
-		// Tweak a few properties to get a proper output
-		data.system.details.xp.label = this.constructor.formatNumberCommas(data.system.details.xp.value);
-		data.system.attributes.hp.average = this.constructor.averageRoll(data.system.attributes.hp.formula, this.actor.getRollData());
+		// Display-only values live in the sheet context rather than being
+		// written onto the live actor data model.
+		data.xpLabel = this.constructor.formatNumberCommas(data.system.details.xp.value);
+		data.hpAverage = this.constructor.averageRoll(data.system.attributes.hp.formula, this.actor.getRollData());
 
 		this.prepAbilities(data);
 		this.prepMovement(data);
-		this.prepInitiative(data);
+		this.prepInitiative();
 		this.prepSenses(data);
 		this.prepSpellStats();
 		this.prepDamageTraits(data);
@@ -727,7 +728,9 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		});
 	}
 	prepAbilities(data) {
-		Object.entries(data.system?.abilities)?.forEach(
+		// `data.abilities` is a clone created by the dnd5e sheet's getData(),
+		// so abbreviating here doesn't mutate the actor's data model.
+		Object.entries(data.abilities ?? {}).forEach(
 			([id, ability]) => ability.abbr = game.i18n.localize("MOBLOKS5E.Abbr" + id)
 		)
 	}
@@ -752,11 +755,13 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	 * @memberof MonsterBlock5e
 	 */
 	prepMovement(data) {
-		const moveTpyes = ["walk", "burrow", "climb", "fly", "swim"];
+		// Walk is the primary speed, so keep it first regardless of config order.
+		const movementKeys = ["walk", ...Object.keys(CONFIG.DND5E.movementTypes ?? {})
+			.filter(move => move !== "walk")];
 		/** @type moveData[] */
 		const movement = [];
 
-		for (let move of moveTpyes) {
+		for (let move of movementKeys) {
 			const speed = data.system.attributes.movement[move];
 
 			let moveName = move;
@@ -780,18 +785,23 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	 * containing information needed to format the
 	 * various initiative proficiency icon on the sheet.
 	 *
-	 * @param {object} data - The data object returned by this.getData() for the template.
 	 * @memberof MonsterBlock5e
 	 */
-	prepInitiative(data) {
-		const initProfMult = this.actor.getFlag("monsterblock", "initProfMult") || 0;
+	prepInitiative() {
+		if (!this.actor.isOwner || this.actor.compendium) return;
 
-		let initBonus = Math.floor(data.system.attributes.prof * initProfMult);
-		if (isNaN(initBonus)) {
-			initBonus = 0;
-		}
+		const initProfMult = this.actor.getFlag("monsterblock", "initProfMult");
+		const current = this.actor.system.attributes.init?.bonus;
+		const initBonus = planInitiativeBonus(initProfMult, this.actor.system.attributes.prof, current);
 
-		this.actor.update({"system.attributes.init.bonus": initBonus});
+		// The flag is the source of truth: while it is absent the actor is
+		// untouched and must never be written to. While it is present (including
+		// an explicit 0) this module owns `system.attributes.init.bonus`, so
+		// manual values are replaced by design.
+		if (initBonus === null) return;
+
+		this.actor.update({ "system.attributes.init.bonus": initBonus })
+			.catch(err => console.error("Monster Blocks: failed to set initiative bonus", err));
 	}
 
 	/**
@@ -912,7 +922,9 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	 * @memberof MonsterBlock5e
 	 */
 	prepSenses(data) {
-		const senseTypes = ["blindsight", "darkvision", "tremorsense", "truesight", "special"];
+		// Source the sense list from the system config, with the module-only
+		// `special` free-text entry appended last.
+		const senseTypes = [...new Set([...Object.keys(CONFIG.DND5E.senses ?? {}), "special"])];
 		/** @type senseData[] */
 		const senses = [];
 
