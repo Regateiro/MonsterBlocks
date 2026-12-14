@@ -52,10 +52,14 @@ Added strings to support physical damage bypasses on the monster sheet.
 ### Added 3 Strings:
 
 ```json
-"MOBLOKS5E.BypassSpecial": "Special (Split with Semi-Colon)",
+"MOBLOKS5E.BypassSpecial": "Special bypass (semicolon separated)",
 "MOBLOKS5E.NonBypass": "non-{bypass}",
-"MOBLOKS5E.physical": "physical",
+"MOBLOKS5E.physical": "Physical",
 ```
+
+`MOBLOKS5E.BypassSpecial` labels the module-owned special-bypass field
+(`flags.monsterblock.bypasses.<trait>`); it is not the standard trait "Special"
+field.
 
 ## Version 2.4.0
 

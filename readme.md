@@ -1,5 +1,5 @@
-![](https://img.shields.io/badge/Foundry-v10.291-informational)
-![](https://img.shields.io/badge/DnD5e-v2.1.2-informational)
+![](https://img.shields.io/badge/Foundry-v10.303-informational)
+![](https://img.shields.io/badge/DnD5e-v2.4.39-informational)
 ![Latest Release Download Count](https://img.shields.io/github/downloads/regateiro/MonsterBlocks/latest/monsterblock.zip)
 
 # About this fork
@@ -9,7 +9,7 @@ This fork extends the basic functionality of Monster Blocks by zeel01 to allow N
 - Have short/long rest buttons.
 - Easily accessible legendary resistance fields.
 
-It also aims to maintain the module up-to-date with the most recent version of Foundry and the DND5e game system.
+It targets Foundry V10 (10.303) and the Sieg5e fork of the dnd5e system (2.4.x).
 
 This version of the module can be installed on Foundry using the following link: https://github.com/Regateiro/MonsterBlocks/releases/latest/download/module.json
 
@@ -69,6 +69,22 @@ The following CSS variables define the most important values:
 ```
 
 ## FAQ
+
+### Q: How are damage resistances and physical damage handled?
+
+**A**: Damage vulnerabilities, resistances and immunities use the standard
+dnd5e 2.4.x trait data. The **Physical** option in the damage menus is a
+shortcut that expands to bludgeoning, piercing and slashing when the
+damage-trait menu is toggled; when all three are present they are displayed as a
+single combined entry. Physical bypass properties (adamantine, magical,
+silvered) are stored in the trait's `bypasses` set. Custom bypasses are entered
+in the **Special bypass** field and appear inside the "non-… physical" phrase;
+they are stored separately so the standard dnd5e sheet is unaffected. The
+normal **Special** field remains available for arbitrary trait text.
+
+Legacy `"physical"` values and free-text bypasses are normalised automatically
+by the GM when the world loads. The migration covers world actors and unlinked
+token actors.
 
 ### Q: How do I change the settings for specific monsters?
 
@@ -155,5 +171,14 @@ This is much more of a problem if you have *lots* of other modules installed. A 
 ```
 
 This will show only icons, which should help as long as you remember what they all do.
+
+## Development
+
+- **Tests**: `npm test` runs the Node built-in test suite in `test/` (no
+  dependencies required).
+- **Lint**: `npx eslint monsterblock.js scripts/ macros.js`.
+- **Release**: push a tag such as `v3.7.12`. The release workflow verifies that
+  the tag matches the version in `module.json`, runs the tests, and publishes
+  `module.zip` plus a release manifest.
 
 ![Alt](https://repobeats.axiom.co/api/embed/2e3b62aabb8d72467d37b9c547b192bd3f0eee2c.svg "Repobeats analytics image")
