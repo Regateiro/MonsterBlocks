@@ -7,13 +7,14 @@ export default [
 	},
 	js.configs.recommended,
 	{
-		files: ["monsterblock.js", "scripts/**/*.js", "scripts/**/*.mjs", "macros.js"],
+		files: ["monsterblock.js", "scripts/**/*.js", "scripts/**/*.mjs", "macros.js", "gulpfile.mjs", "test/**/*.mjs"],
 		languageOptions: {
 			ecmaVersion: "latest",
 			sourceType: "module",
 			globals: {
 				...globals.browser,
 				...globals.jquery,
+				...globals.node,
 				"$": "readonly",
 				"Actor": "readonly",
 				"Actors": "readonly",
