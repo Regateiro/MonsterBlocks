@@ -1,9 +1,7 @@
-/* eslint-disable no-unused-vars */
-/* global require exports*/
-const Gulp = require("gulp");
-const zip = require("gulp-zip");
+import Gulp from "gulp";
+import gulpZip from "gulp-zip";
 
-function createRelease(cb) {
+function createRelease() {
 	return Gulp.src([
 		"module.json",
 		"monsterblock.js",
@@ -14,9 +12,9 @@ function createRelease(cb) {
 		"lang/*",
 		"input-expressions/handler.js"
 	], { base: ".", allowEmpty: true })
-		.pipe(zip("module.zip"))
+		.pipe(gulpZip("module.zip"))
 		.pipe(Gulp.dest("./"));
 }
 
-exports.zip = createRelease;
-exports.default = createRelease;
+export { createRelease as zip };
+export default createRelease;

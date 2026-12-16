@@ -65,7 +65,7 @@ export function getSetting(scope, name) {
 	try {
 		return game.settings.get(scope, name);
 	}
-	catch (e) {
+	catch {
 		return null;
 	}
 }
@@ -109,7 +109,7 @@ export function castType(value, dataType) {
 	if (window[dataType] instanceof Function) {
 		try {
 			return window[dataType](value);
-		} catch (err) {
+		} catch {
 			console.warn(`The form field value "${value}" was not able to be cast to the requested data type ${dataType}`);
 		}
 	}

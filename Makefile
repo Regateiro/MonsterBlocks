@@ -5,7 +5,7 @@ RELEASE_TAG := v$(MODULE_VERSION)
 .PHONY: install lint compress release
 
 lint:
-	npx eslint --ext .js,.mjs monsterblock.js scripts/ macros.js
+	npm run lint
 
 compress:
 	gulp

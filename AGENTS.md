@@ -61,6 +61,6 @@ npx gulp zip
 - `input-expressions/` is a git submodule (used for expression parsing)
 
 ## Style Notes
-- ESLint config uses `babel-eslint` parser, ES2020 + jQuery globals
+- ESLint uses a flat config (`eslint.config.mjs`) with ES2020+ and jQuery globals
 - Double quotes preferred, with allowTemplateLiterals
-- Many Foundry globals pre-defined in `.eslintrc.json` globals section
+- Many Foundry globals are pre-defined in the `eslint.config.mjs` globals section

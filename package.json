@@ -7,6 +7,7 @@
     "example": "examples"
   },
   "scripts": {
+    "lint": "eslint monsterblock.js scripts/ macros.js",
     "test": "node --test test/*.test.mjs"
   },
   "repository": {
@@ -20,12 +21,10 @@
   },
   "homepage": "https://github.com/zeel01/MonsterBlocks#readme",
   "devDependencies": {
-    "eslint": "^7.9.0",
-    "foundry-pc-types": "gitlab:foundry-projects/foundry-pc/foundry-pc-types",
-    "gulp": "^4.0.2",
-    "gulp-zip": "^5.0.2"
-  },
-  "dependencies": {
-    "babel-eslint": "^10.1.0"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "gulp": "^5.0.1",
+    "gulp-zip": "^6.1.0"
   }
 }

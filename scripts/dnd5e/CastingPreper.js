@@ -218,10 +218,9 @@ export default class CastingPreper extends ItemPreper {
 	 * @memberof CastingPreper
 	 */
 	getPageLabel(page) {
-		let level = "";
-
-		if (this.pact) level = `${Helpers.formatOrdinal(1)}-${Helpers.formatOrdinal(page.maxSpellLevel)}`;  // 1st-maxTh
-		else           level = Helpers.formatOrdinal(page.maxSpellLevel);
+		const level = this.pact
+			? `${Helpers.formatOrdinal(1)}-${Helpers.formatOrdinal(page.maxSpellLevel)}`  // 1st-maxTh
+			: Helpers.formatOrdinal(page.maxSpellLevel);
 
 		return game.i18n.format("MOBLOKS5E.SpellLevel", { level });
 	}
