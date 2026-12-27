@@ -22,6 +22,7 @@ export default [
 				"CONST": "readonly",
 				"ChatMessage": "readonly",
 				"DiceTerm": "readonly",
+				"Dialog": "readonly",
 				"FormDataExtended": "readonly",
 				"Handlebars": "readonly",
 				"HandlebarsIntl": "readonly",

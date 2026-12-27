@@ -1,5 +1,5 @@
 ![](https://img.shields.io/badge/Foundry-v10.303-informational)
-![](https://img.shields.io/badge/DnD5e-v2.4.39-informational)
+![](https://img.shields.io/badge/DnD5e-v2.4.41-informational)
 ![Latest Release Download Count](https://img.shields.io/github/downloads/regateiro/MonsterBlocks/latest/monsterblock.zip)
 
 # About this fork
@@ -36,6 +36,8 @@ Monster Blocks is an NPC sheet for FoundryVTT designed to faithfully reproduce t
 - Open and edit features, spells, and other items by right-clicking their description
 - Drag and drop items from the sheet to elsewhere
 - Set default options in settings, and per-actor settings from the settings cog
+- Reset a monster's per-actor settings and theme to defaults with a confirmation prompt
+- Input expressions degrade gracefully if the `_mathjs` runtime is unavailable
 - Support for Quick Insert
 - Support for [Better Rolls for 5e](https://github.com/RedReign/FoundryVTT-BetterRolls5e) if installed.
 - Per-monster theme selection to help differentiate them.<br>
@@ -174,10 +176,16 @@ This will show only icons, which should help as long as you remember what they a
 
 ## Development
 
+- **Requirements**: FoundryVTT 10.303+, Sieg5e/dnd5e 2.4.x (manifest minimum
+  2.4.4, verified 2.4.41); `_mathjs` is declared as a required module and is
+  needed for live input-expression evaluation.
 - **Tests**: `npm test` runs the Node built-in test suite in `test/` (no
-  dependencies required).
-- **Lint**: `npx eslint monsterblock.js scripts/ macros.js`.
-- **Release**: push a tag such as `v3.7.12`. The release workflow verifies that
+  dependencies required for the tests themselves).
+- **Lint**: `make lint` / `npm run lint` or `npx eslint monsterblock.js scripts/ macros.js test/`.
+- **Checks**: `make test`, `make check` (lint + tests), and `make clean` (remove `module.zip`).
+- **Install locally**: `make install` builds the zip and deploys it to the local
+  FoundryVTT modules directory (override with `INSTALL_PATH=...`).
+- **Release**: push a tag such as `v3.7.13`. The release workflow verifies that
   the tag matches the version in `module.json`, runs the tests, and publishes
   `module.zip` plus a release manifest.
 

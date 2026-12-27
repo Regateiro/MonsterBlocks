@@ -81,6 +81,10 @@ export function inputExpression(input, current, { event, entity, data, actor, ne
  *//* exported inputExprInitHandler */
 export function inputExprInitHandler() {
 	if (window.math?.roll) return;
+	if (!window.math?.import) {
+		console.warn("Monster Blocks: _mathjs is unavailable; input expressions are disabled.");
+		return;
+	}
 
 	function roll(args) {
 		let str = args instanceof Array
@@ -91,7 +95,7 @@ export function inputExprInitHandler() {
 	}
 	roll.rawArgs = true;
 
-	math.import({ roll });
+	window.math.import({ roll });
 }
 /**
  * This function runs fixes on the input string to correct common problems

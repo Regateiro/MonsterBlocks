@@ -2,10 +2,18 @@ INSTALL_PATH=~/.local/share/FoundryVTT/Data/modules/monsterblock
 MODULE_VERSION := $(shell python3 -c "import json; print(json.load(open('module.json'))['version'])")
 RELEASE_TAG := v$(MODULE_VERSION)
 
-.PHONY: install lint compress release
+.PHONY: install lint test check clean compress release
 
 lint:
 	npm run lint
+
+test:
+	npm test
+
+check: lint test
+
+clean:
+	rm -f module.zip
 
 compress:
 	gulp

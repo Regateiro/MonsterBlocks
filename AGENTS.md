@@ -10,18 +10,25 @@ FoundryVTT module (D&D 5e NPC statblock sheet)
 npm test
 # or: node --test test/*.test.mjs
 
-# Lint code (source files only, excludes submodules)
+# Lint code (source files and tests; excludes submodules)
 make lint
-# or: npx eslint monsterblock.js scripts/ macros.js
+# or: npm run lint / npx eslint monsterblock.js scripts/ macros.js gulpfile.mjs test/
+
+# Run tests / combined checks / clean module.zip
+make test
+make check
+make clean
+
 # Create a release tag from module.json and push it (CI publishes the release):
 make release
 
 # Create release zip (module distribution)
-npx gulp zip
+make compress
+# or: npx gulp zip
 ```
 
 ## Build & Release
-- **Release process**: Tag a commit with `v*` (e.g., `v3.7.12`) and push. The
+- **Release process**: Tag a commit with `v*` (e.g., `v3.7.13`) and push. The
   GitHub Actions workflow runs `npm test`, checks that the tag matches
   `module.json`'s version, and creates a published GitHub release.
 - **Release file**: `module.zip` contains: `module.json`, `monsterblock.js`, `monsterblock.css`, `templates/`, `scripts/`, `lang/`, `input-expressions/handler.js`
@@ -53,9 +60,18 @@ npx gulp zip
 - `scripts/utilities.js`, `scripts/handler.js` - core utilities
 
 ## External Dependencies
-- `_mathjs` module (required, defined in module.json relationships)
-- dnd5e system (minimum 2.4.4)
+- `_mathjs` module (declared as required in `module.json` relationships; startup
+  guards a missing runtime and disables input expressions with a console warning)
+- dnd5e / Sieg5e system (minimum 2.4.4, verified 2.4.41)
 - Foundry 10.303+
+
+## Behaviour Notes
+- Resetting a monster's per-actor settings and theme now requires confirmation
+  (`Dialog.confirm`, default No) and uses localized prompt strings.
+- Quick-roll handlers capture `dataset.itemId` before awaiting the roll so
+  recharge updates still target the right item after the click event completes.
+- `castType()` invokes class constructors (such as `Roll`) with `new`, avoiding
+  false cast warnings for formula fields.
 
 ## Submodules
 - `input-expressions/` is a git submodule (used for expression parsing)

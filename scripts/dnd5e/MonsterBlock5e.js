@@ -656,6 +656,13 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 		}
 	}
 	async resetDefaults() {
+		const confirmed = await Dialog.confirm({
+			title: game.i18n.localize("MOBLOKS5E.resetDefaults.confirmTitle"),
+			content: `<p>${game.i18n.localize("MOBLOKS5E.resetDefaults.confirmContent")}</p>`,
+			defaultYes: false
+		});
+		if (!confirmed) return;
+
 		await this.setCurrentTheme(game.settings.get("monsterblock", "default-theme"));
 		this.actor.update({"flags.monsterblock": this.defaultFlags});
 	}
@@ -1043,12 +1050,14 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 			event.preventDefault();									// This handler makes "quick rolls" possible, it just takes some data stored on the HTML element, and rolls dice directly.
 			event.stopPropagation();
 
-			const formula = event.currentTarget.dataset.rollFormula;
-			const target = event.currentTarget.dataset.rollTarget;
-			const success = event.currentTarget.dataset.rollSuccess;
-			const failure = event.currentTarget.dataset.rollFailure;
-			const handler = event.currentTarget.dataset.rollHandler;
-			let flavor = event.currentTarget.dataset.rollFlavor;	// Optionally, you can include data-roll-flavor to add text to the message.
+			const el = event.currentTarget;
+			const formula = el.dataset.rollFormula;
+			const target = el.dataset.rollTarget;
+			const success = el.dataset.rollSuccess;
+			const failure = el.dataset.rollFailure;
+			const handler = el.dataset.rollHandler;
+			const itemId = el.dataset.itemId;
+			let flavor = el.dataset.rollFlavor;	// Optionally, you can include data-roll-flavor to add text to the message.
 
 			let roll;
 			try {
@@ -1064,7 +1073,7 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 
 			if (target) {
 				let s = roll.total >= parseInt(target, 10);
-				if (handler) this[handler](s, event);
+				if (handler) this[handler](s, event, itemId);
 
 				flavor += `<span style="font-weight: bold; color: ${s ? "green" : "red"};">${s ? success : failure}</span>`;
 			}
@@ -1593,15 +1602,17 @@ export default class MonsterBlock5e extends dnd5e.applications.actor.ActorSheet5
 	 *
 	 * @param {boolean} success - Whether or not the roll was a success.
 	 * @param {Event} event - The event object associated with this roll.
+	 * @param {string} [itemId] - The item id captured before the roll's await.
 	 * @memberof MonsterBlock5e
 	 */
-	async setCharged(success, event) {
+	async setCharged(success, event, itemId) {
+		const targetId = itemId ?? event?.currentTarget?.dataset.itemId;
 		await this.actor.updateEmbeddedDocuments("Item", [{
-			_id: event.currentTarget.dataset.itemId,
+			_id: targetId,
 			"system.recharge.charged": success
-		}])
+		}]);
 
-		super._onChangeInput(event);
+		if (event?.currentTarget) super._onChangeInput(event);
 	}
 
 	static isMultiAttack(item) {	// Checks if the item is the multiattack action.

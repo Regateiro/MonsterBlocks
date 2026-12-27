@@ -108,7 +108,10 @@ export function castType(value, dataType) {
 	// Other data types
 	if (window[dataType] instanceof Function) {
 		try {
-			return window[dataType](value);
+			const ctor = window[dataType];
+			// Class constructors (such as Roll) must be invoked with `new`.
+			const isClass = /^class\b/.test(Function.prototype.toString.call(ctor));
+			return isClass ? new ctor(value) : ctor(value);
 		} catch {
 			console.warn(`The form field value "${value}" was not able to be cast to the requested data type ${dataType}`);
 		}

@@ -4,6 +4,30 @@ Technical notes for maintainers. Player- and GM-facing notes live in
 [CHANGELOG.md](CHANGELOG.md). Older technical history is available in the git
 log and release tags.
 
+## [3.7.13] - 2026-12-27
+
+### Fixed
+
+- `resetDefaults()` presents a `Dialog.confirm` prompt defaulting to No before
+  resetting; added English localization strings and registered `Dialog` in the
+  ESLint globals.
+- Recharge click handling captures `dataset.itemId` before awaiting the roll and
+  passes it to `setCharged()`; stale `currentTarget` is no longer dereferenced
+  after the async gap, and `super._onChangeInput()` is only called when the
+  event is still valid.
+- `castType()` detects class constructors and invokes them with `new`, fixing
+  `Roll` validation warnings while preserving existing
+  Boolean/Number/JSON/string casts.
+- `inputExprInitHandler()` guards missing `window.math`/`import` instead of
+  throwing during `init`.
+- dnd5e relationship verified version bumped to 2.4.41.
+
+### Tests
+
+- Existing 34 trait/initiative tests and lint continue to pass.
+- Added Makefile `test`, `check` and `clean` targets for the standard module
+  development cycle.
+
 ## [3.7.12] - 2026-12-13
 
 ### Changed
